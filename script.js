@@ -3,6 +3,9 @@
    script.js
 ============================================ */
 
+// 🔗 Google Apps Script Web App URL (Auto-stores form data to Google Sheet)
+const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxk7ZlTKgeqXzURtyjiCctc2x4rDeaxwVsFFLm7FR6JiAWQ7yChJwumGaRbaUnSBTP2/exec";
+
 document.addEventListener('DOMContentLoaded', () => {
 
   /* ── Theme Toggle ── */
@@ -169,21 +172,48 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   btt.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
-  /* ── Contact Form ── */
+  /* ── Contact Form → Google Sheets ── */
   const form = document.getElementById('contactForm');
   const formSuccess = document.getElementById('formSuccess');
-  form.addEventListener('submit', (e) => {
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+
     const btn = form.querySelector('button[type="submit"]');
+    const originalText = btn.innerHTML;
     btn.disabled = true;
-    btn.textContent = 'Sending...';
-    setTimeout(() => {
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+
+    // Collect form data
+    const payload = {
+      fname: document.getElementById('fname').value.trim(),
+      lname: document.getElementById('lname').value.trim(),
+      email: document.getElementById('email').value.trim(),
+      subject: document.getElementById('subject').value.trim(),
+      message: document.getElementById('message').value.trim()
+    };
+
+    try {
+      // Send to Google Apps Script using text/plain to avoid CORS preflight
+      await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(payload)
+      });
+
+      // Reset form & show success (optimistic — request was sent)
       btn.disabled = false;
-      btn.textContent = 'Send Message';
+      btn.innerHTML = originalText;
       form.reset();
       formSuccess.classList.add('show');
       setTimeout(() => formSuccess.classList.remove('show'), 4000);
-    }, 1200);
+
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerHTML = originalText;
+      alert("❌ Failed to send message. Please try again later.\nError: " + err.message);
+    }
   });
 
   /* ── Stagger delay for grid children ── */
