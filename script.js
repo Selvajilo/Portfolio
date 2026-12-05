@@ -223,6 +223,7 @@ const PROFILE = {
   const timeline = $('#timeline');
   const timelineFill = $('.timeline-fill');
   const tlItems = $$('.tl-item');
+  let lastSd = -1;
   let timelineNear = true;
   if (timeline && 'IntersectionObserver' in window) {
     new IntersectionObserver(([e]) => { timelineNear = e.isIntersecting; if (timelineNear) requestAnimationFrame(onScroll); }, { rootMargin: '200px 0px' }).observe(timeline);
@@ -239,6 +240,11 @@ const PROFILE = {
     backToTop.classList.toggle('is-visible', y > innerHeight * 0.6);
 
     nav.classList.toggle('is-scrolled', y > 20);
+    // hero scroll depth: portrait drifts back, text eases away
+    if (y < innerHeight * 1.2 || lastSd !== 1) {
+      lastSd = clamp(y / (innerHeight * 0.9), 0, 1);
+      hero.style.setProperty('--sd', lastSd.toFixed(3));
+    }
     if (y < innerHeight * 0.4) setActiveNav('hero');
 
     // timeline progress (only measured while it is near the viewport)
@@ -435,6 +441,24 @@ const PROFILE = {
     });
   }
 
+  /* ── Hero mouse parallax (drives portrait tilt, symbols, glare) ─────── */
+  if (richPointer()) {
+    let hx = 0, hy = 0, heroRaf = null;
+    const applyHero = () => {
+      heroRaf = null;
+      hero.style.setProperty('--hx', hx.toFixed(3));
+      hero.style.setProperty('--hy', hy.toFixed(3));
+    };
+    hero.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = hero.getBoundingClientRect();
+      hx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      hy = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      if (!heroRaf) heroRaf = requestAnimationFrame(applyHero);
+    });
+    hero.addEventListener('pointerleave', () => { hx = 0; hy = 0; if (!heroRaf) heroRaf = requestAnimationFrame(applyHero); });
+  }
+
   /* ── Magnetic buttons ───────────────────────────────────────────────── */
   if (richPointer()) {
     $$('[data-magnetic]').forEach((el) => {
@@ -515,6 +539,185 @@ const PROFILE = {
       });
     });
   }
+
+  /* ── Skills: interactive 3D tech sphere (canvas) ────────────────────── */
+  const sphereCanvas = $('#techSphere');
+  if (sphereCanvas && sphereCanvas.getContext) {
+    const sctx = sphereCanvas.getContext('2d');
+    const caption = $('#sphereCaption');
+    const defaultCaption = caption.innerHTML;
+    const uses = {};
+    skillCards.forEach((c) => { uses[$('.skill-name', c).textContent.trim()] = $('.skill-use', c).textContent.trim(); });
+    const alias = { HTML5: 'HTML', CSS3: 'CSS' };
+    // heavy = core stack (Java and React lead), spread around the sphere
+    const techs = [
+      ['Java', 3, '#f97316'], ['HTML5', 1, '#f97316'], ['Node.js', 2, '#22c55e'], ['Git', 1, '#ef4444'],
+      ['React', 3, '#06b6d4'], ['CSS3', 1, '#3b82f6'], ['MySQL', 2, '#0ea5e9'], ['VS Code', 1, '#2563eb'],
+      ['PHP', 3, '#6366f1'], ['Bootstrap', 1, '#8b5cf6'], ['JavaScript', 2, '#eab308'], ['jQuery', 1, '#0ea5e9'],
+      ['Laravel', 3, '#ef4444'], ['GitHub', 1, '#64748b'], ['J2EE', 1, '#f97316'], ['Postman', 1, '#f97316'], ['REST API', 1, '#14b8a6'],
+    ].map(([name, weight, color], i, arr) => {
+      const y = 1 - (2 * (i + 0.5)) / arr.length;
+      const r = Math.sqrt(1 - y * y);
+      const a = i * 2.399963;
+      return { name, weight, color, x: Math.cos(a) * r, y, z: Math.sin(a) * r, box: null, depth: 0 };
+    });
+
+    let W = 0, H = 0, R = 0, dpr = 1;
+    let rotX = -0.25, rotY = 0, velX = 0, velY = 0;
+    let dragging = false, lastPX = 0, lastPY = 0, hovered = null, dark = root.getAttribute('data-theme') === 'dark';
+    let sphereVisible = false, sphereRaf = null;
+
+    const size = () => {
+      const r = sphereCanvas.getBoundingClientRect();
+      W = r.width; H = r.height;
+      dpr = Math.min(window.devicePixelRatio || 1, innerWidth < 768 ? 1.5 : 2);
+      sphereCanvas.width = Math.round(W * dpr); sphereCanvas.height = Math.round(H * dpr);
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      R = Math.min(W, H) * 0.36;
+    };
+
+    const ring = (project, pts) => {
+      sctx.beginPath();
+      pts.forEach((p, i) => { const q = project(p); i ? sctx.lineTo(q.sx, q.sy) : sctx.moveTo(q.sx, q.sy); });
+      sctx.stroke();
+    };
+
+    const render = () => {
+      sctx.clearRect(0, 0, W, H);
+      const cy = Math.cos(rotY), sy = Math.sin(rotY), cx = Math.cos(rotX), sx = Math.sin(rotX);
+      const project = (p) => {
+        const x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy;
+        const y2 = p.y * cx - z1 * sx, z2 = p.y * sx + z1 * cx;
+        const k = 1 / (1 - z2 * 0.38);
+        return { sx: W / 2 + x1 * R * k, sy: H / 2 + y2 * R * k, z: z2, k };
+      };
+      // faint wireframe globe
+      sctx.lineWidth = 1;
+      sctx.strokeStyle = dark ? 'rgba(96,165,250,.16)' : 'rgba(37,99,235,.14)';
+      [-0.55, 0, 0.55].forEach((lat) => {
+        const rr = Math.sqrt(1 - lat * lat);
+        ring(project, Array.from({ length: 49 }, (_, i) => ({ x: Math.cos((i / 48) * 6.2832) * rr, y: lat, z: Math.sin((i / 48) * 6.2832) * rr })));
+      });
+      [0, 0.785, 1.571, 2.356].forEach((lon) => {
+        ring(project, Array.from({ length: 49 }, (_, i) => {
+          const t = (i / 48) * 6.2832;
+          return { x: Math.cos(t) * Math.cos(lon), y: Math.sin(t), z: Math.cos(t) * Math.sin(lon) };
+        }));
+      });
+      // technologies, back to front
+      const pts = techs.map((t) => ({ t, ...project(t) })).sort((a, b) => a.z - b.z);
+      pts.forEach(({ t, sx: px, sy: py, z, k }) => {
+        const front = (z + 1) / 2;
+        const fs = (11 + t.weight * 2.6) * (0.72 + 0.5 * k) * (W < 420 ? 0.85 : 1);
+        sctx.font = `${t.weight >= 3 ? 700 : 600} ${fs}px Inter, system-ui, sans-serif`;
+        const tw = sctx.measureText(t.name).width, ph = fs * 1.9, pw = tw + fs * 1.5;
+        t.box = { x: px - pw / 2, y: py - ph / 2, w: pw, h: ph };
+        t.depth = z;
+        const isHover = hovered === t;
+        sctx.globalAlpha = clamp(0.28 + front * 0.8, 0.28, 1);
+        sctx.beginPath();
+        sctx.roundRect ? sctx.roundRect(t.box.x, t.box.y, pw, ph, ph / 2) : sctx.rect(t.box.x, t.box.y, pw, ph);
+        sctx.fillStyle = isHover ? t.color : (dark ? 'rgba(12,20,44,.88)' : 'rgba(255,255,255,.92)');
+        if (t.weight >= 3 && front > 0.4) { sctx.shadowColor = t.color; sctx.shadowBlur = 16; }
+        sctx.fill();
+        sctx.shadowBlur = 0;
+        sctx.lineWidth = t.weight >= 3 ? 1.8 : 1;
+        sctx.strokeStyle = t.color;
+        sctx.stroke();
+        sctx.fillStyle = isHover ? '#fff' : (dark ? '#e8eefc' : '#0b1220');
+        sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+        sctx.fillText(t.name, px, py + 0.5);
+        sctx.globalAlpha = 1;
+      });
+    };
+
+    const frame = () => {
+      if (!dragging) {
+        velX *= 0.94; velY *= 0.94;
+        rotY += velY + (motionOK() ? (hovered ? 0.0007 : 0.0032) : 0);
+        rotX = clamp(rotX + velX, -1.25, 1.25);
+      }
+      render();
+      sphereRaf = (sphereVisible && motionOK() && !document.hidden) ? requestAnimationFrame(frame) : null;
+    };
+    const kick = () => { if (!sphereRaf) sphereRaf = requestAnimationFrame(frame); };
+
+    const setHover = (t) => {
+      if (t === hovered) return;
+      hovered = t;
+      sphereCanvas.style.cursor = t ? 'pointer' : '';
+      if (!t) { caption.innerHTML = defaultCaption; return; }
+      const desc = uses[alias[t.name] || t.name];
+      caption.textContent = '';
+      const b = document.createElement('strong'); b.textContent = t.name;
+      caption.append(b, desc ? ` — ${desc}` : '');
+      if (!motionOK()) kick();
+    };
+    const pick = (e) => {
+      const r = sphereCanvas.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      return techs.filter((t) => t.box && t.depth > -0.35 && x >= t.box.x && x <= t.box.x + t.box.w && y >= t.box.y && y <= t.box.y + t.box.h)
+        .sort((a, b) => b.depth - a.depth)[0] || null;
+    };
+
+    sphereCanvas.addEventListener('pointerdown', (e) => {
+      dragging = true; lastPX = e.clientX; lastPY = e.clientY; velX = velY = 0;
+      sphereCanvas.classList.add('is-dragging');
+      sphereCanvas.setPointerCapture(e.pointerId);
+      kick();
+    });
+    sphereCanvas.addEventListener('pointermove', (e) => {
+      if (dragging) {
+        const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+        lastPX = e.clientX; lastPY = e.clientY;
+        velY = dx * 0.006; velX = -dy * 0.006;
+        rotY += velY; rotX = clamp(rotX + velX, -1.25, 1.25);
+        if (!sphereRaf) render();
+      } else if (e.pointerType === 'mouse') {
+        setHover(pick(e));
+      }
+    });
+    const endDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      sphereCanvas.classList.remove('is-dragging');
+      if (e.pointerType !== 'mouse') setHover(pick(e));
+      kick();
+    };
+    sphereCanvas.addEventListener('pointerup', endDrag);
+    sphereCanvas.addEventListener('pointercancel', endDrag);
+    sphereCanvas.addEventListener('pointerleave', () => { if (!dragging) setHover(null); });
+
+    size(); render();
+    new IntersectionObserver(([e]) => { sphereVisible = e.isIntersecting; if (sphereVisible) kick(); }).observe(sphereCanvas);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    document.addEventListener('themechange', () => { dark = root.getAttribute('data-theme') === 'dark'; render(); });
+    let sphereResizeT;
+    window.addEventListener('resize', () => { clearTimeout(sphereResizeT); sphereResizeT = setTimeout(() => { size(); render(); }, 150); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+  }
+
+  /* ── Experience: expandable cards ───────────────────────────────────── */
+  $$('.tl-card').forEach((card, i) => {
+    const list = $('.tl-points', card);
+    const items = $$('li', list);
+    const VISIBLE = 2;
+    if (items.length <= VISIBLE + 1) return;
+    items.slice(VISIBLE).forEach((li) => li.classList.add('is-extra'));
+    const more = items.length - VISIBLE;
+    list.id = list.id || `tl-points-${i}`;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'tl-toggle';
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', list.id);
+    const label = () => {
+      const open = card.classList.contains('is-expanded');
+      btn.innerHTML = `<span>${open ? 'Show less' : `Show ${more} more responsibilities`}</span><i class="fas fa-chevron-down" aria-hidden="true"></i>`;
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    btn.addEventListener('click', () => { card.classList.toggle('is-expanded'); label(); });
+    label();
+    list.after(btn);
+  });
 
   /* ── Projects: filter ───────────────────────────────────────────────── */
   const projectCards = $$('.project-card');
@@ -718,8 +921,10 @@ const PROFILE = {
   const text = (sel, ctx) => { const el = $(sel, ctx); return el ? el.textContent.trim().replace(/\s+/g, ' ') : ''; };
   const promptHTML = '<span class="prompt"><span class="p-user">visitor</span><span class="p-at">@</span><span class="p-host">selva</span>:<span class="p-path">~</span>$</span>';
 
+  let lineN = 0;
   const print = (html, cls = '') => {
     const div = document.createElement('div');
+    div.style.setProperty('--n', Math.min(lineN++, 24));
     div.className = `t-line t-output ${cls}`.trim();
     div.innerHTML = html;
     termOut.appendChild(div);
@@ -865,6 +1070,7 @@ const PROFILE = {
   let histIdx = 0;
 
   const runCommand = (raw) => {
+    lineN = 0;
     const input = raw.trim();
     const cmdLine = document.createElement('div');
     cmdLine.className = 't-line t-cmd';
@@ -923,9 +1129,24 @@ const PROFILE = {
     if (!window.getSelection().toString()) termInput.focus({ preventScroll: true });
   });
 
+  // chips type the command out, then run it
+  let typing = false;
+  const typeAndRun = (cmd) => {
+    if (typing) return;
+    if (!motionOK()) { runCommand(cmd); return; }
+    typing = true;
+    termInput.value = '';
+    let i = 0;
+    const tick = () => {
+      termInput.value = cmd.slice(0, ++i);
+      if (i < cmd.length) setTimeout(tick, 45);
+      else setTimeout(() => { runCommand(cmd); termInput.value = ''; typing = false; }, 220);
+    };
+    tick();
+  };
   $$('.terminal-chips [data-cmd]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      runCommand(btn.dataset.cmd);
+      typeAndRun(btn.dataset.cmd);
       if (fineMQ.matches) termInput.focus({ preventScroll: true });
     });
   });

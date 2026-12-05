@@ -14,7 +14,7 @@
   <meta property="og:url" content="https://selva2807.netlify.app/" />
   <meta property="og:title" content="Selva N | Full Stack Developer" />
   <meta property="og:description" content="Building scalable web applications with Laravel, PHP, MySQL, REST APIs and modern frontend technologies." />
-  <meta property="og:image" content="https://selva2807.netlify.app/assets/selva-portrait.jpg" />
+  <meta property="og:image" content="https://selva2807.netlify.app/assets/selva-hero.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Selva N | Full Stack Developer" />
   <meta name="twitter:description" content="Building scalable web applications with Laravel, PHP, MySQL, REST APIs and modern frontend technologies." />
@@ -54,7 +54,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="preload" as="image" href="assets/selva-portrait.jpg" />
+  <link rel="preload" as="image" href="assets/selva-hero.jpg" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -85,11 +85,11 @@
     </a>
 
     <ul class="nav-links" id="navLinks">
+      <li><a href="#hero">Home</a></li>
       <li><a href="#about">About</a></li>
       <li><a href="#skills">Skills</a></li>
       <li><a href="#experience">Experience</a></li>
       <li><a href="#projects">Projects</a></li>
-      <li><a href="#terminal">Terminal</a></li>
       <li><a href="#education">Education</a></li>
       <li><a href="#contact">Contact</a></li>
       <li class="nav-indicator" aria-hidden="true"></li>
@@ -114,6 +114,7 @@
 <div class="mobile-menu" id="mobileMenu" hidden>
   <nav aria-label="Mobile navigation">
     <ol>
+      <li><a href="#hero"><span>00</span>Home</a></li>
       <li><a href="#about"><span>01</span>About</a></li>
       <li><a href="#skills"><span>02</span>Skills</a></li>
       <li><a href="#experience"><span>03</span>Experience</a></li>
@@ -142,6 +143,16 @@
   <div class="hero-glow hero-glow--a" aria-hidden="true"></div>
   <div class="hero-glow hero-glow--b" aria-hidden="true"></div>
   <div class="hero-spotlight" aria-hidden="true"></div>
+  <div class="syms" aria-hidden="true">
+    <span class="sym" style="--d:12;left:4%;top:18%"><b>{ }</b></span>
+    <span class="sym" style="--d:26;left:44%;top:6%"><b>&lt;/&gt;</b></span>
+    <span class="sym" style="--d:18;left:88%;top:10%"><b>=&gt;</b></span>
+    <span class="sym" style="--d:34;left:3%;top:90%"><b>PHP</b></span>
+    <span class="sym" style="--d:22;left:52%;top:90%"><b>[ ]</b></span>
+    <span class="sym" style="--d:14;left:92%;top:70%"><b>;</b></span>
+    <span class="sym" style="--d:30;left:24%;top:91%"><b>Java</b></span>
+    <span class="sym" style="--d:20;left:53%;top:31%"><b>React</b></span>
+  </div>
   <div class="cube-wrap cube-wrap--a" aria-hidden="true"><div class="cube"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
   <div class="cube-wrap cube-wrap--b" aria-hidden="true"><div class="cube"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 
@@ -189,9 +200,14 @@
 
     <div class="hero-visual hero-in" style="--d:3" aria-hidden="true">
       <div class="portrait" data-tilt data-tilt-max="8">
+        <span class="portrait-shadow"></span>
+        <span class="portrait-glass"></span>
+        <span class="orbit orbit--1"><i></i></span>
+        <span class="orbit orbit--2"><i></i></span>
         <div class="portrait-ring"></div>
         <div class="portrait-frame">
-          <img src="assets/selva-portrait.jpg" alt="" width="960" height="1280" fetchpriority="high" />
+          <img src="assets/selva-hero.jpg" alt="" width="960" height="1280" fetchpriority="high" />
+          <div class="portrait-glare"></div>
           <div class="portrait-scan"></div>
         </div>
         <div class="float-card float-card--role">
@@ -302,6 +318,11 @@
       <h2 class="section-title split-words" id="skills-title">The stack I <em>ship with</em></h2>
       <p class="section-sub" data-reveal>The core stack behind the care management, billing and automation systems I build, plus the tools I use every day.</p>
     </header>
+
+    <div class="sphere" data-reveal="scale">
+      <canvas id="techSphere" role="img" aria-label="Interactive 3D sphere of technologies: PHP, Laravel, Java, React, Node.js, MySQL, JavaScript and more. The full list is in the cards below."></canvas>
+      <p class="sphere-caption" id="sphereCaption" aria-hidden="true"><span class="mono">// drag to rotate</span> · hover a technology</p>
+    </div>
 
     <div class="tabs" role="group" aria-label="Filter skills by layer" data-reveal>
       <button type="button" class="tab is-active" data-skill-filter="all" aria-pressed="true">All</button>
